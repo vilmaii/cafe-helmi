@@ -3,6 +3,7 @@ import streamlit as st
 from src.home import show_home
 from src.products import show_products
 from src.database import initialize_database, seed_products
+from src.orders import show_orders
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -23,18 +24,15 @@ seed_products()
 # --------------------------------------------------
 
 COLORS = {
-    "turquoise": "#789A9D",
+    "turquoise": "#82AFB0",
     "mint": "#C5E5D8",
-    "pink": "#EBC9CE",
-    "cream": "#F3EBDD",
-    "sage": "#DCE6CE",
-    "coffee": "#B99A83",
-    "brown": "#76513D",
-
-    # Additional brand colors
+    "blue": "#C9D4EB",
+    "pink": "#F3DDE2",
+    "sage": "#D8E3DF",
     "deep_teal": "#093A3E",
-    "soft_pink": "#FFD0FB",
-    "fresh_green": "#DAFAD9",
+    "text": "#333333",
+    "text_secondary": "#666666",
+    "text_muted": "#888888",
 }
 
 # --------------------------------------------------
@@ -46,7 +44,7 @@ st.markdown("""
 
 /* Main background */
 .stApp {
-    background-color: #F7F5EF;
+    background-color: #F7F0EB;
 }
 
 /* Sidebar */
@@ -56,130 +54,103 @@ section[data-testid="stSidebar"] {
 }
 
 section[data-testid="stSidebar"] h1 {
-    color: #76513D;
+    color: #333333;
 }
 
 /* Main content */
 .block-container {
     padding-top: 2.5rem;
     padding-bottom: 3rem;
-    max-width: 1400px;
+    max-width: 1200px;
 }
 
 /* Typography */
 h1, h2, h3 {
-    color: #76513D !important;
+    color: #333333 !important;
 }
 
 p, label {
-    color: #62574E;
+    color: #666666;
 }
 
 /* Welcome banner */
 .welcome-banner {
-    background-color: #EBC9CE;
-    border: 1.5px solid #093A3E;
+    background-color: #FFF9F5;
+    border: 1.5px solid #9C9087;
     padding: 34px 38px;
     border-radius: 18px;
     margin-bottom: 28px;
 }
 
 .welcome-banner h1 {
-    color: #76513D !important;
+    color: #333333 !important;
     font-size: 34px;
     margin-bottom: 8px;
 }
 
 .welcome-banner p {
-    color: #76513D !important;
+    color: #555555 !important;
     font-size: 16px;
     margin-bottom: 0;
 }
 
+
 /* Metric cards */
 div[data-testid="stMetric"] {
     background-color: #FFFFFF;
-    padding: 20px;
-    border-radius: 15px;
-    border: 1px solid #093A3E;
+    padding: 22px;
+    border-radius: 20px;
+    border: none;
+    box-shadow: 0 4px 18px rgba(80, 65, 55, 0.07);
 }
 
-div[data-testid="stMetricLabel"] {
-    color: #76513D;
-}
-
-div[data-testid="stMetricValue"] {
-    color: #76513D;
-}
-
-/* Section cards */
+/* White cards */
 .info-card {
     background-color: #FFFFFF;
-    border: 1px solid #093A3E;
-    border-radius: 16px;
-    padding: 22px;
-    margin-bottom: 14px;
+    border: none;
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 18px rgba(80, 65, 55, 0.07);
 }
 
-.info-card h3 {
-    margin-top: 0;
-    font-size: 19px;
-}
-
-.info-card p {
-    margin-bottom: 6px;
-}
-
-/* Highlight cards */
-.highlight-teal {
-    background-color: #093A3E;
-    color: #FFFFFF;
-    border-radius: 16px;
-    padding: 22px;
-}
-
-.highlight-teal h3,
-.highlight-teal p {
-    color: #FFFFFF !important;
-}
-
-.highlight-pink {
-    background-color: #FFD0FB;
-    border-radius: 16px;
-    padding: 22px;
-}
-
-.highlight-green {
-    background-color: #DAFAD9;
-    border-radius: 16px;
-    padding: 22px;
-}
-
-/* Special highlight cards */
-.campaign-card {
-    background-color: #FFD0FB;
-    border: 1px solid #093A3E;
-    border-radius: 16px;
-    padding: 22px;
-    margin-bottom: 14px;
-}
-
+/* Mint cards */
 .reminder-card {
-    background-color: #DAFAD9;
-    border: 1px solid #093A3E;
-    border-radius: 16px;
-    padding: 22px;
-    margin-bottom: 14px;
+    background-color: #E3FFF5;
+    border: none;
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 18px rgba(80, 65, 55, 0.07);
 }
 
-.campaign-card h3,
-.reminder-card h3 {
-    color: #76513D;
+/* Yellow accent cards */
+.campaign-card {
+    background-color: #F0ECCE;
+    border: 1px solid #9C9087;
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 18px rgba(80, 65, 55, 0.06);
 }
 
-.campaign-card p,
-.reminder-card p {
-    color: #76513D;
+/* Home checklist */
+div[data-testid="stCheckbox"] label p {
+    color: #333333 !important;
+    font-size: 15px !important;
+    font-weight: 500 !important;
+}
+
+div[data-testid="stCheckbox"] label {
+    align-items: center;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #FFFFFF;
+    border-radius: 18px;
+    border: 1px solid #E5EDE8;
+    padding: 14px 18px;
+    box-shadow: 0 4px 16px rgba(80, 65, 55, 0.05);
 }
 
 /* Sidebar navigation buttons */
@@ -196,21 +167,21 @@ section[data-testid="stSidebar"] .stButton > button {
 /* Inactive buttons */
 section[data-testid="stSidebar"] .stButton > button[kind="secondary"] {
     background-color: transparent;
-    color: #76513D;
+    color: #333333;
     border: 1px solid transparent;
 }
 
 /* Hover */
 section[data-testid="stSidebar"] .stButton > button:hover {
     background-color: #B5CCBC;
-    color: #60432F;
+    color: #333333;
     border-color: #A3BDAF;
 }
 
 /* Active button */
 section[data-testid="stSidebar"] .stButton > button[kind="primary"] {
     background-color: #F3EBDD;
-    color: #76513D;
+    color: #333333;
     border: 1px solid #F3EBDD;
     font-weight: 600;
 }
@@ -219,28 +190,27 @@ section[data-testid="stSidebar"] .stButton > button[kind="primary"] {
 section[data-testid="stSidebar"] h1,
 section[data-testid="stSidebar"] h2,
 section[data-testid="stSidebar"] h3 {
-    color: #76513D !important;
+    color: #333333 !important;
 }
 
 /* Sidebar paragraphs and captions */
 section[data-testid="stSidebar"] p,
 section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
-    color: #76513D !important;
+    color: #555555 !important;
 }
-
-
 
 /* Dividers */
 hr {
-    border-color: #E8E3D9;
+    border-color: #D8E3DF;
+}
+
+section[data-testid="stSidebar"] [data-testid="stImage"] {
+    display: flex;
+    justify-content: center;
 }
 
 </style>
 """, unsafe_allow_html=True)
-
-# --------------------------------------------------
-# SIDEBAR NAVIGATION
-# --------------------------------------------------
 
 
 # --------------------------------------------------
@@ -252,13 +222,13 @@ if "current_page" not in st.session_state:
 
 with st.sidebar:
 
-    # Logo
-    st.image("assets/logo.png", width=190)
 
+    # Logo
+    st.image("assets/logo.png", width=300)
 
     st.divider()
 
-    st.markdown("### VALIKKO")
+    st.markdown("")
 
     navigation = [
         "Etusivu",
@@ -287,11 +257,24 @@ with st.sidebar:
 
     st.divider()
 
-    st.caption("Pieniä herkkuja, hyviä hetkiä.")
-    st.caption("Cafe Helmi · Hallintajärjestelmä")
+    st.markdown(
+    """
+    <div style="text-align: center; margin-top: 8px;">
+        <p style="
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+            color: #666666;
+            margin-top: 0;
+        ">
+            CAFE HELMI · HALLINTAJÄRJESTELMÄ
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
-
-# --------------------------------------------------
 
 # --------------------------------------------------
 # PAGE CONTENT
@@ -302,6 +285,9 @@ if st.session_state.current_page == "Etusivu":
 
 elif st.session_state.current_page == "Tuotteet":
     show_products()
+
+elif st.session_state.current_page == "Tilaukset":
+    show_orders()
 
 else:
     st.title(st.session_state.current_page)

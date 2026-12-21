@@ -51,6 +51,41 @@ def initialize_database():
         )
     """)
 
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS customers (
+            customer_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            first_name TEXT NOT NULL,
+            last_name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            email TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS cake_orders (
+            order_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            product_id INTEGER,
+            product_name TEXT NOT NULL,
+            servings INTEGER NOT NULL,
+            pickup_date TEXT NOT NULL,
+            pickup_time TEXT NOT NULL,
+            special_requests TEXT,
+            total_price REAL NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Odottaa vahvistusta',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+            FOREIGN KEY (customer_id)
+                REFERENCES customers(customer_id),
+
+            FOREIGN KEY (product_id)
+                REFERENCES products(product_id)
+        )
+    """)
+
+
     connection.commit()
     connection.close()
 
@@ -222,5 +257,136 @@ def update_product(product_id, name, category, description,
     connection.close()
 
 
+
+# --------------------------------------------------
+# CUSTOMER FUNCTIONS
+# --------------------------------------------------
+
+def add_customer(first_name, last_name, phone, email=""):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        INSERT INTO customers (
+            first_name, last_name, phone, email
+        )
+        VALUES (?, ?, ?, ?)
+        """,
+        (first_name.strip(), last_name.strip(), phone.strip(), email.strip())
+    )
+
+    connection.commit()
+    customer_id = cursor.lastrowid
+    connection.close()
+
+    return customer_id
+
+
+def get_customers():
+    connection = get_connection()
+
+    customers = connection.execute(
+        """
+        SELECT *
+        FROM customers
+        ORDER BY last_name, first_name
+        """
+    ).fetchall()
+
+    connection.close()
+    return customers
+
+
+# --------------------------------------------------
+# CAKE ORDER FUNCTIONS
+# --------------------------------------------------
+
+def add_cake_order(
+    customer_id,
+    product_id,
+    product_name,
+    servings,
+    pickup_date,
+    pickup_time,
+    special_requests,
+    total_price
+):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        INSERT INTO cake_orders (
+            customer_id,
+            product_id,
+            product_name,
+            servings,
+            pickup_date,
+            pickup_time,
+            special_requests,
+            total_price
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            customer_id,
+            product_id,
+            product_name,
+            servings,
+            pickup_date,
+            pickup_time,
+            special_requests,
+            total_price
+        )
+    )
+
+    connection.commit()
+    order_id = cursor.lastrowid
+    connection.close()
+
+    return order_id
+
+
+def get_cake_orders():
+    connection = get_connection()
+
+    orders = connection.execute(
+        """
+        SELECT
+            cake_orders.order_id,
+            customers.first_name,
+            customers.last_name,
+            customers.phone,
+            cake_orders.product_name,
+            cake_orders.servings,
+            cake_orders.pickup_date,
+            cake_orders.pickup_time,
+            cake_orders.special_requests,
+            cake_orders.total_price,
+            cake_orders.status
+        FROM cake_orders
+        JOIN customers
+            ON cake_orders.customer_id = customers.customer_id
+        ORDER BY cake_orders.pickup_date, cake_orders.pickup_time
+        """
+    ).fetchall()
+
+    connection.close()
+    return orders
+
+
+def update_order_status(order_id, status):
+    connection = get_connection()
+
+    connection.execute(
+        """
+        UPDATE cake_orders
+        SET status = ?
+        WHERE order_id = ?
+        """,
+        (status, order_id)
+    )
+
+    connection.commit()
+    connection.close()
 
 
