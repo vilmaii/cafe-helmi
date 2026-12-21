@@ -23,16 +23,34 @@ seed_products()
 # BRAND COLORS
 # --------------------------------------------------
 
+# --------------------------------------------------
+# BRAND COLORS
+# --------------------------------------------------
+
 COLORS = {
+    # Brand colors
     "turquoise": "#82AFB0",
     "mint": "#C5E5D8",
     "blue": "#C9D4EB",
     "pink": "#F3DDE2",
     "sage": "#D8E3DF",
     "deep_teal": "#093A3E",
+
+    # Backgrounds
+    "background": "#F7F0EB",
+    "sidebar": "#CBDDCF",
+    "card": "#FFFFFF",
+    "cream": "#F3EBDD",
+    "mint_light": "#E3FFF5",
+
+    # Text
     "text": "#333333",
     "text_secondary": "#666666",
     "text_muted": "#888888",
+
+    # Interactions
+    "button_hover": "#B5CCBC",
+    "button_hover_border": "#A3BDAF",
 }
 
 # --------------------------------------------------
@@ -207,6 +225,46 @@ hr {
 section[data-testid="stSidebar"] [data-testid="stImage"] {
     display: flex;
     justify-content: center;
+}
+
+/* Main content buttons */
+div[data-testid="stMain"] .stButton > button {
+    border-radius: 12px;
+    min-height: 50px;
+    text-align: center;
+    padding: 10px 16px;
+    font-size: 15px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    box-shadow: none;
+}
+
+/* Normal buttons */
+div[data-testid="stMain"] .stButton > button[kind="secondary"] {
+    background-color: transparent;
+    color: #333333;
+    border: 1px solid transparent;
+}
+
+/* Hover */
+div[data-testid="stMain"] .stButton > button:hover {
+    background-color: #B5CCBC;
+    color: #333333;
+    border-color: #A3BDAF;
+}
+
+/* Primary buttons */
+div[data-testid="stMain"] .stButton > button[kind="primary"] {
+    background-color: #F3EBDD;
+    color: #333333;
+    border: 1px solid #F3EBDD;
+    font-weight: 600;
+}
+
+/* Primary button hover */
+div[data-testid="stMain"] .stButton > button[kind="primary"]:hover {
+    background-color: #B5CCBC;
+    border-color: #A3BDAF;
 }
 
 </style>
