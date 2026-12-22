@@ -278,6 +278,22 @@ div[data-testid="stMetric"] {
     box-shadow: 0 4px 18px rgba(80, 65, 55, 0.07);
 }
 
+/* Order list cards */
+.stApp [class*="st-key-order_card_"] {
+    background-color: rgba(255, 255, 255, 0.5) !important;
+    border-radius: 12px !important;
+    padding: 4px 10px !important;
+    margin-bottom: 8px !important;
+    box-shadow: 0 2px 8px rgba(80, 65, 55, 0.04) !important;
+}
+
+/* Remove visible border from order cards */
+.stApp [class*="st-key-order_card_"] [data-testid="stVerticalBlockBorderWrapper"] {
+    border: none !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
 /* White cards */
 .info-card {
     background-color: #FFFFFF;

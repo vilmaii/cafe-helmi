@@ -1,6 +1,6 @@
 
 import streamlit as st
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from src.database import (
     get_connection,
@@ -433,7 +433,7 @@ def show_orders():
             st.markdown(
                 f"""
                 <div class="info-card">
-                    <p style="margin-bottom: 5px;">
+                    <p style="margin-bottom: 5px; background-color: rgba(255, 255, 255, 0.5) !important;">
                         TILAUKSEN KOKONAISHINTA
                     </p>
                     <h2 style="margin: 0;">
@@ -563,117 +563,219 @@ def show_orders():
     # ORDER LIST
     # --------------------------------------------------
     with existing_orders_tab:
-        st.subheader("Kaikki tilaukset")
+        calendar_col, orders_col = st.columns([1.2, 1], gap="large")
 
-        search_col, filter_col = st.columns([1.5, 1])
+        with calendar_col:
+            st.markdown("### Viikkokalenteri")
 
-        with search_col:
+            if "calendar_week_offset" not in st.session_state:
+                st.session_state["calendar_week_offset"] = 0
 
-            search_term = st.text_input(
-                "Hae tilausta",
-                placeholder="Asiakkaan nimi tai tuote..."
+            nav_col1, nav_col2, nav_col3 = st.columns([1, 2, 1])
+
+            with nav_col1:
+                if st.button("← Edellinen", key="prev_week"):
+                    st.session_state["calendar_week_offset"] -= 1
+                    st.rerun()
+
+            with nav_col2:
+                if st.button("Tämä viikko", key="current_week"):
+                    st.session_state["calendar_week_offset"] = 0
+                    st.rerun()
+
+            with nav_col3:
+                if st.button("Seuraava →", key="next_week"):
+                    st.session_state["calendar_week_offset"] += 1
+                    st.rerun()
+
+            if "selected_calendar_day" not in st.session_state:
+                st.session_state["selected_calendar_day"] = None
+
+            today = date.today()
+            monday = today - timedelta(days=today.weekday())
+            monday += timedelta(
+                weeks=st.session_state["calendar_week_offset"]
             )
 
-        with filter_col:
+            sunday = monday + timedelta(days=6)
 
-            selected_status = st.selectbox(
-                "Suodata tilan mukaan",
-                ["Kaikki tilat"] + ORDER_STATUSES
+            st.caption(
+                f"{monday.strftime('%d.%m.')} – {sunday.strftime('%d.%m.%Y')}"
             )
 
-        filtered_orders = orders
+            st.divider()
 
-        if search_term:
-
-            filtered_orders = [
-                order for order in filtered_orders
-                if search_term.lower() in (
-                    f"{order[1]} {order[2]} {order[4]}"
-                ).lower()
+            weekdays = [
+                "Ma", "Ti", "Ke", "To", "Pe", "La", "Su"
             ]
 
-        if selected_status != "Kaikki tilat":
+            day_columns = st.columns(7, gap="small")
 
-            filtered_orders = [
-                order for order in filtered_orders
-                if order[10] == selected_status
-            ]
+            for day_offset, weekday in enumerate(weekdays):
+                current_day = monday + timedelta(days=day_offset)
 
-        if not filtered_orders:
+                day_orders = [
+                    order for order in orders
+                    if order[6] == current_day.isoformat()
+                ]
 
-            st.info("Hakuehdoilla ei löytynyt tilauksia.")
+                with day_columns[day_offset]:
+                    st.markdown(f"**{weekday}**")
 
-        else:
+                    is_selected = (
+                        st.session_state["selected_calendar_day"]
+                        == current_day.isoformat()
+                    )
 
-            for order in filtered_orders:
+                    if current_day == today:
+                        day_label = f"● {current_day.day}" if is_selected else f"◉ {current_day.day}"
+                    else:
+                        day_label = f"● {current_day.day}" if is_selected else str(current_day.day)
 
-                (
-                    order_id,
-                    first_name,
-                    last_name,
-                    phone,
-                    product_names,
-                    servings,
-                    pickup_date,
-                    pickup_time,
-                    special_requests,
-                    total_price,
-                    status
-                ) = order
+                    if st.button(
+                        day_label,
+                        key=f"calendar_day_{current_day.isoformat()}",
+                        use_container_width=True,
+                        type="primary" if is_selected else "secondary"
+                    ):
+                        if is_selected:
+                            st.session_state["selected_calendar_day"] = None
+                        else:
+                            st.session_state["selected_calendar_day"] = current_day.isoformat()
 
-                with st.container(border=True):
+                        st.rerun()
 
-                    top_col, status_col = st.columns([2, 1])
+                    st.caption(f"{len(day_orders)} tilausta")
 
-                    with top_col:
+                    for order in day_orders:
+                        st.caption(f"🕒 {order[7]}")
 
-                        st.markdown(
-                            f"**Tilaus #{order_id}**"
-                        )
+        with orders_col:
+            st.markdown("### Tilauslista")
+            selected_day = st.session_state.get("selected_calendar_day")
+            if selected_day:
+                selected_date = date.fromisoformat(selected_day)
+                st.subheader(f"Tilaukset {selected_date.strftime('%d.%m.%Y')}")
+            else:
+                st.subheader("Kaikki tilaukset")
 
-                        st.caption(
-                            f"{first_name} {last_name}"
-                        )
+            search_col, filter_col = st.columns([1.5, 1])
 
-                    with status_col:
+            with search_col:
 
-                        st.markdown(f"**{status}**")
+                search_term = st.text_input(
+                    "Hae tilausta",
+                    placeholder="Asiakkaan nimi tai tuote..."
+                )
 
-                    st.write(f"**Tuotteet:** {product_names}")
+            with filter_col:
 
-                    detail_col1, detail_col2 = st.columns(2)
+                selected_status = st.selectbox(
+                    "Suodata tilan mukaan",
+                    ["Kaikki tilat"] + ORDER_STATUSES
+                )
 
-                    detail_col1.write(f"📅 {pickup_date}")
-                    detail_col2.write(f"🕒 {pickup_time}")
+            filtered_orders = orders
 
-                    st.write(f"**Tilauksen hinta:** {total_price:.2f} €")
+            selected_day = st.session_state.get("selected_calendar_day")
 
-                    st.caption(f"Puhelin: {phone}")
+            if selected_day:
+                filtered_orders = [
+                    order for order in filtered_orders
+                    if order[6] == selected_day
+                ]
 
-                    if special_requests:
-                        st.caption(
-                            f"Erityistoiveet: {special_requests}"
-                        )
+            if search_term:
 
-                    with st.expander("Päivitä tilauksen tila"):
+                filtered_orders = [
+                    order for order in filtered_orders
+                    if search_term.lower() in (
+                        f"{order[1]} {order[2]} {order[4]}"
+                    ).lower()
+                ]
 
-                        new_status = st.selectbox(
-                            "Tilauksen uusi tila",
-                            ORDER_STATUSES,
-                            index=(
-                                ORDER_STATUSES.index(status)
-                                if status in ORDER_STATUSES else 0
-                            ),
-                            key=f"status_{order_id}"
-                        )
+            if selected_status != "Kaikki tilat":
 
-                        if st.button(
-                            "Tallenna tila",
-                            key=f"update_{order_id}"
-                        ):
+                filtered_orders = [
+                    order for order in filtered_orders
+                    if order[10] == selected_status
+                ]
 
-                            update_order_status(order_id, new_status)
+            if not filtered_orders:
 
-                            st.toast("Tilauksen tila päivitetty!")
+                st.info("Hakuehdoilla ei löytynyt tilauksia.")
 
-                            st.rerun()
+            else:
+
+                for order in filtered_orders:
+
+                    (
+                        order_id,
+                        first_name,
+                        last_name,
+                        phone,
+                        product_names,
+                        servings,
+                        pickup_date,
+                        pickup_time,
+                        special_requests,
+                        total_price,
+                        status
+                    ) = order
+
+                    with st.container(border=True, key=f"order_card_{order_id}"):
+
+                        top_col, status_col = st.columns([2, 1])
+
+                        with top_col:
+
+                            st.markdown(
+                                f"**Tilaus #{order_id}**"
+                            )
+
+                            st.caption(
+                                f"{first_name} {last_name}"
+                            )
+
+                        with status_col:
+
+                            st.markdown(f"**{status}**")
+
+                        st.write(f"**Tuotteet:** {product_names}")
+
+                        detail_col1, detail_col2 = st.columns(2)
+
+                        detail_col1.write(f"📅 {pickup_date}")
+                        detail_col2.write(f"🕒 {pickup_time}")
+
+                        st.write(f"**Tilauksen hinta:** {total_price:.2f} €")
+
+                        st.caption(f"Puhelin: {phone}")
+
+                        if special_requests:
+                            st.caption(
+                                f"Erityistoiveet: {special_requests}"
+                            )
+
+                        with st.expander("Päivitä tilauksen tila"):
+
+                            new_status = st.selectbox(
+                                "Tilauksen uusi tila",
+                                ORDER_STATUSES,
+                                index=(
+                                    ORDER_STATUSES.index(status)
+                                    if status in ORDER_STATUSES else 0
+                                ),
+                                key=f"status_{order_id}"
+                            )
+
+                            if st.button(
+                                "Tallenna tila",
+                                key=f"update_{order_id}"
+                            ):
+
+                                update_order_status(order_id, new_status)
+
+                                st.toast("Tilauksen tila päivitetty!")
+
+                                st.rerun()
