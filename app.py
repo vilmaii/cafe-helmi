@@ -342,25 +342,27 @@ hr {
 }
 
 /* Valittu kakun koko */
-.stApp [data-testid="stMain"] div[class*="st-key-size_"] button[kind="primary"] {
-    background-color: #F3EBDD !important;
-    border: 2px solid #B5A58E !important;
+.stApp [data-testid="stMain"] div[class*="st-key-variant_button_"] button[kind="primary"] {
+    background-color: #E6F0F0 !important;
+    border: 2px solid #C5E5D8 !important;
     color: #333333 !important;
     font-weight: 600 !important;
 }
 
 /* Valitsemattomat koot */
-.stApp [data-testid="stMain"] div[class*="st-key-size_"] button[kind="secondary"] {
+.stApp [data-testid="stMain"] div[class*="st-key-variant_button_"] button[kind="secondary"] {
     background-color: #FFFFFF !important;
     border: 1px solid #D8E3DF !important;
     color: #333333 !important;
 }
 
 /* Hiiren osoitin valinnan päällä */
-.stApp [data-testid="stMain"] div[class*="st-key-size_"] button:hover {
+.stApp [data-testid="stMain"] div[class*="st-key-variant_button_"] button:hover {
     background-color: #D8E3DF !important;
     border-color: #A3BDAF !important;
 }
+
+
 
 </style>
 """, unsafe_allow_html=True)

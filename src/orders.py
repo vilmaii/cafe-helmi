@@ -9,6 +9,7 @@ from src.database import (
     add_customer_order,
     get_cake_orders,
     update_order_status,
+    get_product_variants,
 )
 
 
@@ -72,348 +73,356 @@ def show_orders():
     st.divider()
 
     # --------------------------------------------------
-    # NEW ORDER
+    # ORDER TABS
     # --------------------------------------------------
 
-    with st.expander("＋ Luo uusi tilaus", expanded=True):
+    new_order_tab, existing_orders_tab = st.tabs([
+        "＋ Uusi tilaus",
+        "▦ Tilausten hallinta"
+    ])
 
-        # --------------------------------------------------
-        # CUSTOMER
-        # --------------------------------------------------
+    with new_order_tab:
 
-        st.markdown("### Asiakkaan tiedot")
+        left_col, right_col = st.columns([1.5, 1], gap="xlarge")
 
-        customer_type = st.radio(
-            "Asiakas",
-            ["Valitse olemassa oleva", "Lisää uusi asiakas"],
-            horizontal=True,
-            key=f"customer_type_{form_version}"
-        )
+        with left_col:
 
-        customer_id = None
+            # --------------------------------------------------
+            # CUSTOMER
+            # --------------------------------------------------
 
-        if customer_type == "Valitse olemassa oleva":
+            st.markdown("### Asiakkaan tiedot")
 
-            if customers:
+            customer_type = st.radio(
+                "Asiakas",
+                ["Valitse olemassa oleva", "Lisää uusi asiakas"],
+                horizontal=True,
+                key=f"customer_type_{form_version}"
+            )
 
-                customer_options = {
-                    f"{customer[1]} {customer[2]} · {customer[3]}": customer[0]
-                    for customer in customers
-                }
+            customer_id = None
 
-                selected_customer = st.selectbox(
-                    "Valitse asiakas",
-                    options=list(customer_options.keys()),
-                    key=f"customer_{form_version}"
-                )
+            if customer_type == "Valitse olemassa oleva":
 
-                customer_id = customer_options[selected_customer]
+                if customers:
+
+                    customer_options = {
+                        f"{customer[1]} {customer[2]} · {customer[3]}": customer[0]
+                        for customer in customers
+                    }
+
+                    selected_customer = st.selectbox(
+                        "Valitse asiakas",
+                        options=list(customer_options.keys()),
+                        key=f"customer_{form_version}"
+                    )
+
+                    customer_id = customer_options[selected_customer]
+
+                else:
+                    st.info(
+                        "Asiakasrekisterissä ei ole vielä asiakkaita. "
+                        "Valitse Lisää uusi asiakas."
+                    )
 
             else:
-                st.info(
-                    "Asiakasrekisterissä ei ole vielä asiakkaita. "
-                    "Valitse Lisää uusi asiakas."
+
+                customer_first_name = st.text_input(
+                    "Etunimi",
+                    key=f"first_name_{form_version}"
                 )
 
-        else:
+                customer_last_name = st.text_input(
+                    "Sukunimi",
+                    key=f"last_name_{form_version}"
+                )
 
-            customer_first_name = st.text_input(
-                "Etunimi",
-                key=f"first_name_{form_version}"
-            )
+                customer_phone = st.text_input(
+                    "Puhelinnumero",
+                    key=f"phone_{form_version}"
+                )
 
-            customer_last_name = st.text_input(
-                "Sukunimi",
-                key=f"last_name_{form_version}"
-            )
+                customer_email = st.text_input(
+                    "Sähköposti",
+                    key=f"email_{form_version}"
+                )
 
-            customer_phone = st.text_input(
-                "Puhelinnumero",
-                key=f"phone_{form_version}"
-            )
-
-            customer_email = st.text_input(
-                "Sähköposti",
-                key=f"email_{form_version}"
-            )
-
-        st.divider()
-
-        # --------------------------------------------------
-        # PRODUCT SELECTION
-        # --------------------------------------------------
-
-        st.markdown("### Lisää tuotteita tilaukseen")
-
-        connection = get_connection()
-
-        products = connection.execute("""
-            SELECT
-                product_id,
-                name,
-                category,
-                description,
-                price
-            FROM products
-            WHERE available = 1
-            AND preorder_available = 1
-            ORDER BY category, name
-        """).fetchall()
-
-        connection.close()
-
-        if not products:
-
-            st.warning("Ennakkotilattavia tuotteita ei löytynyt.")
-
-        else:
-
-            categories = sorted(set(product[2] for product in products))
-
-            selected_category = st.selectbox(
-                "Tuotekategoria",
-                categories,
-                key=f"category_{form_version}"
-            )
-
-            category_products = [
-                product for product in products
-                if product[2] == selected_category
-            ]
-
-            product_options = {
-                product[1]: product
-                for product in category_products
-            }
-
-            selected_product_name = st.selectbox(
-                "Valitse tuote",
-                list(product_options.keys()),
-                key=f"product_{form_version}"
-            )
-
-            selected_product = product_options[selected_product_name]
-
-            product_id = selected_product[0]
-            product_description = selected_product[3]
-            product_price = selected_product[4]
-
-            if product_description:
-                st.caption(product_description)
+            st.divider()
 
             # --------------------------------------------------
-            # PRODUCT SIZE
+            # PRODUCT SELECTION
             # --------------------------------------------------
+
+            st.markdown("### Lisää tuotteita tilaukseen")
 
             connection = get_connection()
 
-            size_options = connection.execute("""
-                SELECT option_id, servings, price
-                FROM product_size_options
-                WHERE product_id = ?
-                ORDER BY servings
-            """, (product_id,)).fetchall()
+            products = connection.execute("""
+                SELECT
+                    product_id,
+                    name,
+                    category,
+                    description,
+                    price
+                FROM products
+                WHERE available = 1
+                AND preorder_available = 1
+                ORDER BY category, name
+            """).fetchall()
 
             connection.close()
 
-            selected_size = None
-            servings = None
+            if not products:
 
-            if size_options:
-
-                st.markdown("#### Valitse kakun koko")
-
-                selected_size_key = (
-                    f"selected_size_{form_version}_{product_id}"
-                )
-
-                if (
-                    selected_size_key not in st.session_state
-                    or not any(
-                        option[0] == st.session_state[selected_size_key]
-                        for option in size_options
-                    )
-                ):
-                    st.session_state[selected_size_key] = size_options[0][0]
-
-                size_columns = st.columns(len(size_options))
-
-                for index, option in enumerate(size_options):
-
-                    option_id = option[0]
-                    option_servings = option[1]
-                    option_price = option[2]
-
-                    with size_columns[index]:
-
-                        st.button(
-                            f"{option_servings} hlö\n{option_price:.2f} €",
-                            key=f"size_{form_version}_{option_id}",
-                            use_container_width=True,
-                            type=(
-                                "primary"
-                                if st.session_state[selected_size_key] == option_id
-                                else "secondary"
-                            ),
-                            on_click=lambda selected_id=option_id, key=selected_size_key: (
-                                st.session_state.update({key: selected_id})
-                            )
-                        )
-
-                selected_size = next(
-                    option for option in size_options
-                    if option[0] == st.session_state[selected_size_key]
-                )
-
-                servings = selected_size[1]
-                unit_price = selected_size[2]
-                size_label = f"{servings} henkilöä"
+                st.warning("Ennakkotilattavia tuotteita ei löytynyt.")
 
             else:
 
-                unit_price = product_price
-                size_label = None
+                categories = sorted(set(product[2] for product in products))
 
-                st.caption(
-                    f"Tuotteen hinta: {unit_price:.2f} € / kpl"
+                selected_category = st.radio(
+                    "Tuotekategoria",
+                    categories,
+                    horizontal=True,
+                    key=f"category_{form_version}"
                 )
 
-            # --------------------------------------------------
-            # QUANTITY AND ADD TO CART
-            # --------------------------------------------------
+                category_products = [
+                    product for product in products
+                    if product[2] == selected_category
+                ]
 
-            quantity = st.number_input(
-                "Määrä",
-                min_value=1,
-                max_value=99,
-                value=1,
-                step=1,
-                key=f"add_quantity_{form_version}_{product_id}"
-            )
+                product_options = {
+                    product[1]: product
+                    for product in category_products
+                }
 
-            st.markdown(
-                f"**Rivin hinta: {unit_price * quantity:.2f} €**"
-            )
-
-            if st.button(
-                "＋ Lisää tuote tilaukseen",
-                use_container_width=True,
-                type="primary",
-                key=f"add_product_{form_version}"
-            ):
-
-                item_key = (
-                    f"{product_id}_{selected_size[0]}"
-                    if selected_size
-                    else f"{product_id}_standard"
+                selected_product_name = st.selectbox(
+                    "Valitse tuote",
+                    list(product_options.keys()),
+                    key=f"product_{form_version}"
                 )
 
-                existing_item = next(
-                    (
-                        item for item in st.session_state["order_cart"]
-                        if item["item_key"] == item_key
-                    ),
-                    None
-                )
+                selected_product = product_options[selected_product_name]
 
-                if existing_item:
+                product_id = selected_product[0]
+                product_description = selected_product[3]
+                product_price = selected_product[4]
 
-                    existing_item["quantity"] += quantity
-                    existing_item["line_total"] = (
-                        existing_item["quantity"] * existing_item["unit_price"]
+                if product_description:
+                    st.caption(product_description)
+
+                # --------------------------------------------------
+                # PRODUCT VARIANT
+                # --------------------------------------------------
+
+                variants = get_product_variants(product_id, "preorder")
+
+                selected_variant = None
+                servings = None
+
+                variant_key = f"selected_variant_{form_version}_{product_id}"
+
+                if variants:
+
+                    variant_options = {
+                        variant[1]: variant
+                        for variant in variants
+                    }
+
+                    # Alustetaan oletusvalinta
+                    if (
+                        variant_key not in st.session_state
+                        or st.session_state[variant_key] not in variant_options
+                    ):
+                        st.session_state[variant_key] = variants[0][1]
+
+                    st.markdown("**Valitse tuotteen vaihtoehto**")
+
+                    button_columns = st.columns(len(variants))
+
+                    for index, variant in enumerate(variants):
+
+                        variant_name = variant[1]
+
+                        with button_columns[index]:
+
+                            is_selected = (
+                                st.session_state[variant_key] == variant_name
+                            )
+
+                            if st.button(
+                                variant_name,
+                                key=f"variant_button_{form_version}_{product_id}_{index}",
+                                use_container_width=True,
+                                type="primary" if is_selected else "secondary"
+                            ):
+                                st.session_state[variant_key] = variant_name
+                                st.rerun()
+
+                    selected_variant_name = st.session_state[variant_key]
+                    selected_variant = variant_options[selected_variant_name]
+
+                    variant_id = selected_variant[0]
+                    product_option = selected_variant[1]
+                    servings = (
+                        selected_variant[2]
+                        if selected_variant[3] == "henkilöä"
+                        else None
+                    )
+                    unit_price = selected_variant[4]
+
+                    st.caption(
+                        f"Tuotteen hinta: {unit_price:.2f} €"
                     )
 
                 else:
 
-                    st.session_state["order_cart"].append({
-                        "item_key": item_key,
-                        "product_id": product_id,
-                        "product_name": selected_product_name,
-                        "servings": servings,
-                        "quantity": quantity,
-                        "unit_price": unit_price,
-                        "line_total": unit_price * quantity,
-                        "size_label": size_label,
-                    })
+                    variant_id = None
+                    product_option = "1 kpl"
+                    unit_price = product_price
 
-                st.rerun()
+                    st.caption(
+                        f"Tuotteen hinta: {unit_price:.2f} € / kpl"
+                    )
+
+                # --------------------------------------------------
+                # QUANTITY AND ADD TO CART
+                # --------------------------------------------------
+
+                quantity = st.number_input(
+                    "Määrä",
+                    min_value=1,
+                    max_value=99,
+                    value=1,
+                    step=1,
+                    key=f"add_quantity_{form_version}_{product_id}"
+                )
+
+                st.markdown(
+                    f"**Rivin hinta: {unit_price * quantity:.2f} €**"
+                )
+
+                if st.button(
+                    "＋ Lisää tuote tilaukseen",
+                    use_container_width=True,
+                    type="primary",
+                    key=f"add_product_{form_version}"
+                ):
+
+                    item_key = (
+                        f"{product_id}_{variant_id}"
+                        if variant_id is not None
+                        else f"{product_id}_standard"
+                    )
+
+                    existing_item = next(
+                        (
+                            item for item in st.session_state["order_cart"]
+                            if item["item_key"] == item_key
+                        ),
+                        None
+                    )
+
+                    if existing_item:
+
+                        existing_item["quantity"] += quantity
+                        existing_item["line_total"] = (
+                            existing_item["quantity"] * existing_item["unit_price"]
+                        )
+
+                    else:
+
+                        st.session_state["order_cart"].append({
+                            "item_key": item_key,
+                            "product_id": product_id,
+                            "product_name": selected_product_name,
+                            "product_option": product_option,
+                            "servings": servings,
+                            "quantity": quantity,
+                            "unit_price": unit_price,
+                            "line_total": unit_price * quantity,
+                        })
+
+                    st.rerun()
 
         st.divider()
 
-        # --------------------------------------------------
-        # SHOPPING CART
-        # --------------------------------------------------
+        with right_col:
 
-        st.markdown("### Tilauksen tuotteet")
+            # --------------------------------------------------
+            # SHOPPING CART
+            # --------------------------------------------------
 
-        cart = st.session_state["order_cart"]
+            st.markdown("### Tilauksen tuotteet")
 
-        if not cart:
+            cart = st.session_state["order_cart"]
 
-            st.info(
-                "Tilauksessa ei ole vielä tuotteita. "
-                "Lisää tuotteita yllä olevasta valikosta."
-            )
+            if not cart:
 
-        else:
+                st.info(
+                    "Tilauksessa ei ole vielä tuotteita. "
+                    "Lisää tuotteita yllä olevasta valikosta."
+                )
 
-            for item in cart:
+            else:
 
-                item_key = item["item_key"]
+                for item in cart:
 
-                with st.container(border=True):
+                    item_key = item["item_key"]
 
-                    name_col, quantity_col, remove_col = st.columns(
-                        [2, 1, 0.6]
-                    )
+                    with st.container(border=True):
 
-                    with name_col:
-
-                        st.markdown(f"**{item['product_name']}**")
-
-                        if item["size_label"]:
-                            st.caption(item["size_label"])
-
-                        st.caption(
-                            f"{item['unit_price']:.2f} € / kpl"
+                        name_col, quantity_col, remove_col = st.columns(
+                            [2, 1, 0.6]
                         )
 
-                    with quantity_col:
+                        with name_col:
 
-                        new_quantity = st.number_input(
-                            "Määrä",
-                            min_value=1,
-                            max_value=99,
-                            value=item["quantity"],
-                            key=f"cart_quantity_{item_key}"
+                            st.markdown(f"**{item['product_name']}**")
+
+                            st.caption(item["product_option"])
+
+                            st.caption(
+                                f"{item['unit_price']:.2f} € / vaihtoehto"
+                            )
+
+                        with quantity_col:
+
+                            new_quantity = st.number_input(
+                                "Määrä",
+                                min_value=1,
+                                max_value=99,
+                                value=item["quantity"],
+                                key=f"cart_quantity_{item_key}"
+                            )
+
+                            item["quantity"] = new_quantity
+                            item["line_total"] = (
+                                new_quantity * item["unit_price"]
+                            )
+
+                        with remove_col:
+
+                            st.write("")
+
+                            if st.button(
+                                "✕",
+                                key=f"remove_{item_key}",
+                                help="Poista tuote tilauksesta"
+                            ):
+
+                                st.session_state["order_cart"] = [
+                                    cart_item
+                                    for cart_item in cart
+                                    if cart_item["item_key"] != item_key
+                                ]
+
+                                st.rerun()
+
+                        st.markdown(
+                            f"**Rivin yhteensä: {item['line_total']:.2f} €**"
                         )
-
-                        item["quantity"] = new_quantity
-                        item["line_total"] = (
-                            new_quantity * item["unit_price"]
-                        )
-
-                    with remove_col:
-
-                        st.write("")
-
-                        if st.button(
-                            "✕",
-                            key=f"remove_{item_key}",
-                            help="Poista tuote tilauksesta"
-                        ):
-
-                            st.session_state["order_cart"] = [
-                                cart_item
-                                for cart_item in cart
-                                if cart_item["item_key"] != item_key
-                            ]
-
-                            st.rerun()
-
-                    st.markdown(
-                        f"**Rivin yhteensä: {item['line_total']:.2f} €**"
-                    )
 
             # TOTAL
             cart_total = sum(
@@ -438,228 +447,233 @@ def show_orders():
                 unsafe_allow_html=True
             )
 
-            if st.button(
-                "Tyhjennä tuotelista",
-                use_container_width=True
-            ):
-                st.session_state["order_cart"] = []
-                st.rerun()
-
         st.divider()
 
-        # --------------------------------------------------
-        # PICKUP DETAILS
-        # --------------------------------------------------
+        with right_col:
 
-        st.markdown("### Noutotiedot")
+            # --------------------------------------------------
+            # PICKUP DETAILS
+            # --------------------------------------------------
 
-        col1, col2 = st.columns(2)
+            st.markdown("### Noutotiedot")
 
-        with col1:
+            col1, col2 = st.columns(2)
 
-            pickup_date = st.date_input(
-                "Noutopäivä",
-                min_value=date.today(),
-                key=f"pickup_date_{form_version}"
-            )
+            with col1:
 
-        with col2:
-
-            pickup_time = st.time_input(
-                "Noutoaika",
-                value=time(12, 0),
-                key=f"pickup_time_{form_version}"
-            )
-
-        special_requests = st.text_area(
-            "Erityistoiveet",
-            placeholder=(
-                "Esim. gluteeniton, onnitteluteksti "
-                "tai koristelutoive..."
-            ),
-            key=f"special_requests_{form_version}"
-        )
-
-        st.divider()
-
-        # --------------------------------------------------
-        # SAVE ORDER
-        # --------------------------------------------------
-
-        if st.button(
-            "Tallenna koko tilaus",
-            use_container_width=True,
-            type="primary"
-        ):
-
-            if not st.session_state["order_cart"]:
-
-                st.error("Lisää tilaukseen vähintään yksi tuote.")
-                st.stop()
-
-            if customer_type == "Lisää uusi asiakas":
-
-                if (
-                    not customer_first_name.strip()
-                    or not customer_last_name.strip()
-                    or not customer_phone.strip()
-                ):
-                    st.error(
-                        "Täytä vähintään etunimi, sukunimi "
-                        "ja puhelinnumero."
-                    )
-                    st.stop()
-
-                customer_id = add_customer(
-                    customer_first_name,
-                    customer_last_name,
-                    customer_phone,
-                    customer_email
+                pickup_date = st.date_input(
+                    "Noutopäivä",
+                    min_value=date.today(),
+                    key=f"pickup_date_{form_version}"
                 )
 
-            elif customer_id is None:
+            with col2:
 
-                st.error("Valitse asiakas ennen tallentamista.")
-                st.stop()
+                pickup_time = st.time_input(
+                    "Noutoaika",
+                    value=time(12, 0),
+                    key=f"pickup_time_{form_version}"
+                )
 
-            # Tallennetaan kaikki tuotteet yhtenä tilauksena
-            add_customer_order(
-                customer_id=customer_id,
-                items=st.session_state["order_cart"],
-                pickup_date=pickup_date.isoformat(),
-                pickup_time=pickup_time.strftime("%H:%M"),
-                special_requests=special_requests
+            special_requests = st.text_area(
+                "Erityistoiveet",
+                placeholder=(
+                    "Esim. gluteeniton, onnitteluteksti "
+                    "tai koristelutoive..."
+                ),
+                key=f"special_requests_{form_version}"
             )
 
-            st.session_state["order_cart"] = []
+            # --------------------------------------------------
+            # SAVE ORDER
+            # --------------------------------------------------
 
-            st.session_state["cake_form_version"] = (
-                form_version + 1
-            )
+            if st.button(
+                "Tallenna tilaus",
+                use_container_width=True,
+                type="primary"
+            ):
 
-            st.session_state["order_saved_message"] = (
-                "Tilaus tallennettu onnistuneesti! 💚"
-            )
+                if not st.session_state["order_cart"]:
 
-            st.rerun()
+                    st.error("Lisää tilaukseen vähintään yksi tuote.")
+                    st.stop()
 
-    st.divider()
+                if customer_type == "Lisää uusi asiakas":
+
+                    if (
+                        not customer_first_name.strip()
+                        or not customer_last_name.strip()
+                        or not customer_phone.strip()
+                    ):
+                        st.error(
+                            "Täytä vähintään etunimi, sukunimi "
+                            "ja puhelinnumero."
+                        )
+                        st.stop()
+
+                    customer_id = add_customer(
+                        customer_first_name,
+                        customer_last_name,
+                        customer_phone,
+                        customer_email
+                    )
+
+                elif customer_id is None:
+
+                    st.error("Valitse asiakas ennen tallentamista.")
+                    st.stop()
+
+                # Tallennetaan kaikki tuotteet yhtenä tilauksena
+                add_customer_order(
+                    customer_id=customer_id,
+                    items=st.session_state["order_cart"],
+                    pickup_date=pickup_date.isoformat(),
+                    pickup_time=pickup_time.strftime("%H:%M"),
+                    special_requests=special_requests
+                )
+
+                st.session_state["order_cart"] = []
+
+                st.session_state["cake_form_version"] = (
+                    form_version + 1
+                )
+
+                st.session_state["order_saved_message"] = (
+                    "Tilaus tallennettu onnistuneesti! 💚"
+                )
+
+                st.rerun()
+
+
+            _, clear_col = st.columns([3, 3])
+
+            with clear_col:
+                if st.button(
+                    "*Tyhjennä tilausluonnos*",
+                    key="clear_order_cart",
+                    type="tertiary"
+                ):
+                    st.session_state["order_cart"] = []
+                    st.rerun()
+
+        st.divider()
 
     # --------------------------------------------------
     # ORDER LIST
     # --------------------------------------------------
+    with existing_orders_tab:
+        st.subheader("Kaikki tilaukset")
 
-    st.subheader("Kaikki tilaukset")
+        search_col, filter_col = st.columns([1.5, 1])
 
-    search_col, filter_col = st.columns([1.5, 1])
+        with search_col:
 
-    with search_col:
+            search_term = st.text_input(
+                "Hae tilausta",
+                placeholder="Asiakkaan nimi tai tuote..."
+            )
 
-        search_term = st.text_input(
-            "Hae tilausta",
-            placeholder="Asiakkaan nimi tai tuote..."
-        )
+        with filter_col:
 
-    with filter_col:
+            selected_status = st.selectbox(
+                "Suodata tilan mukaan",
+                ["Kaikki tilat"] + ORDER_STATUSES
+            )
 
-        selected_status = st.selectbox(
-            "Suodata tilan mukaan",
-            ["Kaikki tilat"] + ORDER_STATUSES
-        )
+        filtered_orders = orders
 
-    filtered_orders = orders
+        if search_term:
 
-    if search_term:
+            filtered_orders = [
+                order for order in filtered_orders
+                if search_term.lower() in (
+                    f"{order[1]} {order[2]} {order[4]}"
+                ).lower()
+            ]
 
-        filtered_orders = [
-            order for order in filtered_orders
-            if search_term.lower() in (
-                f"{order[1]} {order[2]} {order[4]}"
-            ).lower()
-        ]
+        if selected_status != "Kaikki tilat":
 
-    if selected_status != "Kaikki tilat":
+            filtered_orders = [
+                order for order in filtered_orders
+                if order[10] == selected_status
+            ]
 
-        filtered_orders = [
-            order for order in filtered_orders
-            if order[10] == selected_status
-        ]
+        if not filtered_orders:
 
-    if not filtered_orders:
+            st.info("Hakuehdoilla ei löytynyt tilauksia.")
 
-        st.info("Hakuehdoilla ei löytynyt tilauksia.")
+        else:
 
-    else:
+            for order in filtered_orders:
 
-        for order in filtered_orders:
+                (
+                    order_id,
+                    first_name,
+                    last_name,
+                    phone,
+                    product_names,
+                    servings,
+                    pickup_date,
+                    pickup_time,
+                    special_requests,
+                    total_price,
+                    status
+                ) = order
 
-            (
-                order_id,
-                first_name,
-                last_name,
-                phone,
-                product_names,
-                servings,
-                pickup_date,
-                pickup_time,
-                special_requests,
-                total_price,
-                status
-            ) = order
+                with st.container(border=True):
 
-            with st.container(border=True):
+                    top_col, status_col = st.columns([2, 1])
 
-                top_col, status_col = st.columns([2, 1])
+                    with top_col:
 
-                with top_col:
+                        st.markdown(
+                            f"**Tilaus #{order_id}**"
+                        )
 
-                    st.markdown(
-                        f"**Tilaus #{order_id}**"
-                    )
+                        st.caption(
+                            f"{first_name} {last_name}"
+                        )
 
-                    st.caption(
-                        f"{first_name} {last_name}"
-                    )
+                    with status_col:
 
-                with status_col:
+                        st.markdown(f"**{status}**")
 
-                    st.markdown(f"**{status}**")
+                    st.write(f"**Tuotteet:** {product_names}")
 
-                st.write(f"**Tuotteet:** {product_names}")
+                    detail_col1, detail_col2 = st.columns(2)
 
-                detail_col1, detail_col2 = st.columns(2)
+                    detail_col1.write(f"📅 {pickup_date}")
+                    detail_col2.write(f"🕒 {pickup_time}")
 
-                detail_col1.write(f"📅 {pickup_date}")
-                detail_col2.write(f"🕒 {pickup_time}")
+                    st.write(f"**Tilauksen hinta:** {total_price:.2f} €")
 
-                st.write(f"**Tilauksen hinta:** {total_price:.2f} €")
+                    st.caption(f"Puhelin: {phone}")
 
-                st.caption(f"Puhelin: {phone}")
+                    if special_requests:
+                        st.caption(
+                            f"Erityistoiveet: {special_requests}"
+                        )
 
-                if special_requests:
-                    st.caption(
-                        f"Erityistoiveet: {special_requests}"
-                    )
+                    with st.expander("Päivitä tilauksen tila"):
 
-                with st.expander("Päivitä tilauksen tila"):
+                        new_status = st.selectbox(
+                            "Tilauksen uusi tila",
+                            ORDER_STATUSES,
+                            index=(
+                                ORDER_STATUSES.index(status)
+                                if status in ORDER_STATUSES else 0
+                            ),
+                            key=f"status_{order_id}"
+                        )
 
-                    new_status = st.selectbox(
-                        "Tilauksen uusi tila",
-                        ORDER_STATUSES,
-                        index=(
-                            ORDER_STATUSES.index(status)
-                            if status in ORDER_STATUSES else 0
-                        ),
-                        key=f"status_{order_id}"
-                    )
+                        if st.button(
+                            "Tallenna tila",
+                            key=f"update_{order_id}"
+                        ):
 
-                    if st.button(
-                        "Tallenna tila",
-                        key=f"update_{order_id}"
-                    ):
+                            update_order_status(order_id, new_status)
 
-                        update_order_status(order_id, new_status)
+                            st.toast("Tilauksen tila päivitetty!")
 
-                        st.toast("Tilauksen tila päivitetty!")
-
-                        st.rerun()
+                            st.rerun()

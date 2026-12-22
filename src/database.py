@@ -58,6 +58,12 @@ def initialize_database():
             ADD COLUMN preorder_available INTEGER NOT NULL DEFAULT 0
         """)
 
+    if "counter_available" not in product_columns:
+        cursor.execute("""
+            ALTER TABLE products
+            ADD COLUMN counter_available INTEGER NOT NULL DEFAULT 1
+        """)
+
     # Cake size options
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS product_size_options (
@@ -69,6 +75,42 @@ def initialize_database():
                 REFERENCES products(product_id),
             UNIQUE(product_id, servings)
         )
+    """)
+
+    # Product sales options
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS product_variants (
+            variant_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            sales_channel TEXT NOT NULL,
+            option_name TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 1,
+            unit_label TEXT NOT NULL,
+            price REAL NOT NULL,
+            FOREIGN KEY (product_id)
+                REFERENCES products(product_id),
+            UNIQUE(product_id, sales_channel, option_name)
+        )
+    """)
+
+    # Migrate existing cake sizes to product variants
+    cursor.execute("""
+        INSERT OR IGNORE INTO product_variants (
+            product_id,
+            sales_channel,
+            option_name,
+            quantity,
+            unit_label,
+            price
+        )
+        SELECT
+            product_id,
+            'preorder',
+            CAST(servings AS TEXT) || ' henkilöä',
+            servings,
+            'henkilöä',
+            price
+        FROM product_size_options
     """)
 
     # Customers
@@ -136,6 +178,20 @@ def initialize_database():
                 REFERENCES products(product_id)
         )
     """)
+
+    # Add product option column if it does not exist
+    order_item_columns = [
+        column[1]
+        for column in cursor.execute(
+            "PRAGMA table_info(order_items)"
+        ).fetchall()
+    ]
+
+    if "product_option" not in order_item_columns:
+        cursor.execute("""
+            ALTER TABLE order_items
+            ADD COLUMN product_option TEXT
+        """)
 
     # Migration tracking
     cursor.execute("""
@@ -307,18 +363,111 @@ def seed_products():
     connection.commit()
     connection.close()
 
+# --------------------------------------------------
+# PRODUCT VARIANT FUNCTIONS
+# --------------------------------------------------
+
+def get_product_variants(product_id, sales_channel=None):
+
+    connection = get_connection()
+
+    if sales_channel:
+        variants = connection.execute("""
+            SELECT
+                variant_id,
+                option_name,
+                quantity,
+                unit_label,
+                price
+            FROM product_variants
+            WHERE product_id = ?
+            AND sales_channel = ?
+            ORDER BY quantity
+        """, (product_id, sales_channel)).fetchall()
+
+    else:
+        variants = connection.execute("""
+            SELECT
+                variant_id,
+                sales_channel,
+                option_name,
+                quantity,
+                unit_label,
+                price
+            FROM product_variants
+            WHERE product_id = ?
+            ORDER BY sales_channel, quantity
+        """, (product_id,)).fetchall()
+
+    connection.close()
+
+    return variants
+
+
+def save_product_variants(product_id, sales_channel, variants):
+
+    connection = get_connection()
+
+    connection.execute("""
+        DELETE FROM product_variants
+        WHERE product_id = ?
+        AND sales_channel = ?
+    """, (product_id, sales_channel))
+
+    for variant in variants:
+
+        connection.execute("""
+            INSERT INTO product_variants (
+                product_id,
+                sales_channel,
+                option_name,
+                quantity,
+                unit_label,
+                price
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            product_id,
+            sales_channel,
+            variant["option_name"],
+            variant["quantity"],
+            variant["unit_label"],
+            variant["price"]
+        ))
+
+    connection.commit()
+    connection.close()
+
+def delete_product_variant(variant_id):
+
+    connection = get_connection()
+
+    connection.execute("""
+        DELETE FROM product_variants
+        WHERE variant_id = ?
+    """, (variant_id,))
+
+    connection.commit()
+    connection.close()
+    
 
 # --------------------------------------------------
 # PRODUCT FUNCTIONS
 # --------------------------------------------------
 
-def add_product(name, category, description, price, production_cost):
-
+def add_product(
+    name,
+    category,
+    description,
+    price,
+    production_cost,
+    counter_available,
+    preorder_available
+):
     connection = get_connection()
 
     existing = connection.execute("""
-        SELECT product_id
-        FROM products
+        SELECT product_id FROM products
         WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))
     """, (name,)).fetchone()
 
@@ -326,21 +475,25 @@ def add_product(name, category, description, price, production_cost):
         connection.close()
         return False
 
-    preorder_available = 0 if category == "Juomat" else 1
-
-    connection.execute("""
+    cursor = connection.execute("""
         INSERT INTO products (
-            name, category, description,
-            price, production_cost, available,
+            name,
+            category,
+            description,
+            price,
+            production_cost,
+            available,
+            counter_available,
             preorder_available
         )
-        VALUES (?, ?, ?, ?, ?, 1, ?)
+        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
     """, (
         name.strip(),
         category,
         description,
         price,
         production_cost,
+        counter_available,
         preorder_available
     ))
 
@@ -351,10 +504,16 @@ def add_product(name, category, description, price, production_cost):
 
 
 def update_product(
-    product_id, name, category, description,
-    price, production_cost, available
+    product_id,
+    name,
+    category,
+    description,
+    price,
+    production_cost,
+    available,
+    counter_available,
+    preorder_available
 ):
-
     connection = get_connection()
 
     connection.execute("""
@@ -365,11 +524,20 @@ def update_product(
             description = ?,
             price = ?,
             production_cost = ?,
-            available = ?
+            available = ?,
+            counter_available = ?,
+            preorder_available = ?
         WHERE product_id = ?
     """, (
-        name, category, description,
-        price, production_cost, available, product_id
+        name,
+        category,
+        description,
+        price,
+        production_cost,
+        available,
+        counter_available,
+        preorder_available,
+        product_id
     ))
 
     connection.commit()
@@ -458,16 +626,18 @@ def add_customer_order(
                 order_id,
                 product_id,
                 product_name,
+                product_option,
                 servings,
                 quantity,
                 unit_price,
                 line_total
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             order_id,
             item["product_id"],
             item["product_name"],
+            item.get("product_option"),
             item.get("servings"),
             item["quantity"],
             item["unit_price"],
